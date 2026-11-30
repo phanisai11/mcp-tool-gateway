@@ -1,7 +1,10 @@
 """Minimal MCP (Model Context Protocol) server — JSON-RPC 2.0 over stdio.
 
 Implements the core MCP surface:
-  initialize · notifications/initialized · tools/list · tools/call · ping
+  initialize · notifications/initialized · ping
+  tools/list · tools/call
+  resources/list · resources/read
+  prompts/list · prompts/get
 Framing: newline-delimited JSON (MCP stdio transport).
 """
 from __future__ import annotations
@@ -10,6 +13,7 @@ import json
 import sys
 from typing import Any
 
+from .content import PROMPTS, RESOURCES
 from .tools import TOOLS, ToolError
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -60,6 +64,41 @@ def _tool_call(params: dict) -> dict:
                 "isError": True}
 
 
+def _resource_list() -> dict:
+    return {"resources": [
+        {"uri": uri, "name": r["name"], "description": r["description"],
+         "mimeType": r["mimeType"]}
+        for uri, r in RESOURCES.items()]}
+
+
+def _resource_read(params: dict) -> dict:
+    uri = params.get("uri")
+    r = RESOURCES.get(uri)
+    if not r:
+        return {"contents": [], "isError": True}
+    return {"contents": [{"uri": uri, "mimeType": r["mimeType"],
+                          "text": r["fn"]()}]}
+
+
+def _prompt_list() -> dict:
+    return {"prompts": [
+        {"name": name, "description": p["description"],
+         "arguments": p["arguments"]}
+        for name, p in PROMPTS.items()]}
+
+
+def _prompt_get(params: dict) -> dict:
+    p = PROMPTS.get(params.get("name"))
+    if not p:
+        return {"description": "", "messages": []}
+    args = params.get("arguments") or {}
+    missing = [a["name"] for a in p["arguments"]
+               if a.get("required") and a["name"] not in args]
+    if missing:
+        return {"description": p["description"], "messages": []}
+    return {"description": p["description"], "messages": p["fn"](args)}
+
+
 def handle(request: dict) -> dict | None:
     """Dispatch one JSON-RPC request. Returns response dict, or None for
     notifications (which get no response per JSON-RPC)."""
@@ -77,7 +116,7 @@ def handle(request: dict) -> dict | None:
     if method == "initialize":
         return _result(id_, {
             "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {"tools": {}},
+            "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
             "serverInfo": SERVER_INFO})
     if method == "ping":
         return _result(id_, {})
@@ -85,6 +124,14 @@ def handle(request: dict) -> dict | None:
         return _result(id_, _tool_list())
     if method == "tools/call":
         return _result(id_, _tool_call(params))
+    if method == "resources/list":
+        return _result(id_, _resource_list())
+    if method == "resources/read":
+        return _result(id_, _resource_read(params))
+    if method == "prompts/list":
+        return _result(id_, _prompt_list())
+    if method == "prompts/get":
+        return _result(id_, _prompt_get(params))
     return _error(id_, -32601, f"method not found: {method}")
 
 

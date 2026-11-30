@@ -12,6 +12,8 @@ Built as an FDE portfolio project demonstrating MCP fluency — the standard for
 | `ping` | ✅ |
 | `tools/list` | ✅ |
 | `tools/call` | ✅ |
+| `resources/list` `resources/read` | ✅ |
+| `prompts/list` `prompts/get` | ✅ |
 | `resources/*`, `prompts/*`, SSE/HTTP | documented extension points |
 
 ## The 4 tools
@@ -32,7 +34,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
   | PYTHONPATH=src python3 -m mcp_gateway.server
 
 # tests
-PYTHONPATH=src pytest tests/ -v    # 18 tests
+PYTHONPATH=src pytest tests/ -v    # 25 tests
 ```
 
 ## Why it's more than a toy
@@ -40,6 +42,7 @@ PYTHONPATH=src pytest tests/ -v    # 18 tests
 - **Protocol-correct**: JSON-RPC 2.0 framing, notification semantics (no response), error codes (-32700/-32601)
 - **Client + server**: demonstrates both sides of MCP, not just one
 - **Security-first tools**: calculator uses `ast` whitelist (no `eval`); file reader enforces sandbox root
+- **Full MCP surface**: tools + resources + prompts — not just the tool path
 - **Hermetic tests**: subprocess stdio roundtrip is a real integration test
 
 ## Repo layout
@@ -50,7 +53,7 @@ PYTHONPATH=src pytest tests/ -v    # 18 tests
 │   ├── tools.py    registry + 4 tool impls + sandbox/AST guards
 │   ├── server.py   JSON-RPC dispatch + stdio loop
 │   └── client.py   McpClient (subprocess | in-process) + demo
-├── tests/test_mcp.py   (18 tests)
+├── tests/test_mcp.py   (25 tests)
 ├── data/notes.txt      sandbox fixture
 └── examples/
 ```

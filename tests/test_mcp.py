@@ -20,7 +20,8 @@ def test_initialize():
     r = rpc("initialize", {"protocolVersion": "2024-11-05",
                            "capabilities": {}, "clientInfo": {}})
     assert r["result"]["serverInfo"]["name"] == "mcp-tool-gateway"
-    assert "tools" in r["result"]["capabilities"]
+    caps = r["result"]["capabilities"]
+    assert {"tools", "resources", "prompts"} <= set(caps)
 
 
 def test_notification_no_response():
@@ -108,6 +109,56 @@ def test_read_file_blocks_escape():
 def test_read_file_missing():
     with pytest.raises(ToolError, match="not found"):
         read_file("nope.txt")
+
+
+# -- resources -----------------------------------------------------------------
+def test_resources_list():
+    r = rpc("resources/list")
+    uris = {x["uri"] for x in r["result"]["resources"]}
+    assert "config://server/info" in uris
+    assert "docs://tools/overview" in uris
+    for x in r["result"]["resources"]:
+        assert {"uri", "name", "mimeType"} <= set(x)
+
+
+def test_resources_read():
+    r = rpc("resources/read", {"uri": "config://server/info"})
+    contents = r["result"]["contents"]
+    assert contents[0]["mimeType"] == "application/json"
+    cfg = json.loads(contents[0]["text"])
+    assert cfg["server"] == "mcp-tool-gateway"
+
+
+def test_resources_read_unknown_uri():
+    r = rpc("resources/read", {"uri": "file:///etc/passwd"})
+    assert r["result"]["contents"] == []
+
+
+# -- prompts -------------------------------------------------------------------
+def test_prompts_list():
+    r = rpc("prompts/list")
+    names = {p["name"] for p in r["result"]["prompts"]}
+    assert {"triage-log", "code-review"} <= names
+
+
+def test_prompts_get_renders_arguments():
+    r = rpc("prompts/get", {"name": "triage-log",
+                            "arguments": {"log_excerpt": "boom",
+                                          "focus": "crashes"}})
+    msgs = r["result"]["messages"]
+    assert msgs[0]["role"] == "user"
+    assert "boom" in msgs[0]["content"]["text"]
+    assert "crashes" in msgs[0]["content"]["text"]
+
+
+def test_prompts_get_missing_required_arg():
+    r = rpc("prompts/get", {"name": "triage-log", "arguments": {}})
+    assert r["result"]["messages"] == []
+
+
+def test_prompts_get_unknown():
+    r = rpc("prompts/get", {"name": "nope"})
+    assert r["result"]["messages"] == []
 
 
 # -- stdio server smoke ---------------------------------------------------------

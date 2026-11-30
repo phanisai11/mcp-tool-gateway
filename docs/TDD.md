@@ -19,6 +19,17 @@
 | TC-4 | `bogus/method` | error code -32601 |
 | TC-5 | `tools/list` | ≥4 tools, each with inputSchema+description |
 
+### resources & prompts
+
+| ID | Scenario | Expected |
+|---|---|---|
+| TC-RES1 | `resources/list` | ≥2 URIs incl. config://server/info; each has uri/name/mimeType |
+| TC-RES2 | `resources/read config://server/info` | contents[0].text parses as JSON, server name correct |
+| TC-RES3 | `resources/read file:///etc/passwd` | empty contents (no host FS exposure) |
+| TC-PRM1 | `prompts/list` | triage-log + code-review with argument schemas |
+| TC-PRM2 | `prompts/get triage-log` with args | user message embeds log_excerpt + focus |
+| TC-PRM3 | `prompts/get` missing required arg / unknown name | empty messages |
+
 ### tools/call
 
 | ID | Call | Expected |

@@ -77,6 +77,19 @@ class McpClient:
         res = self.call_tool(name, arguments)["result"]
         return "\n".join(c.get("text", "") for c in res.get("content", []))
 
+    def list_resources(self) -> list[dict]:
+        return self._request("resources/list")["result"]["resources"]
+
+    def read_resource(self, uri: str) -> dict:
+        return self._request("resources/read", {"uri": uri})["result"]
+
+    def list_prompts(self) -> list[dict]:
+        return self._request("prompts/list")["result"]["prompts"]
+
+    def get_prompt(self, name: str, arguments: dict = None) -> dict:
+        return self._request("prompts/get",
+                             {"name": name, "arguments": arguments or {}})["result"]
+
     def close(self) -> None:
         if self._proc:
             self._proc.terminate()
@@ -106,6 +119,15 @@ def demo() -> int:
         bad = c.call_tool("calculator", {"expression": "__import__('os').system('id')"})
         print(f"unsafe expr → isError={bad['result']['isError']}: "
               f"{bad['result']['content'][0]['text'][:60]}")
+        print(f"resources: {[r['uri'] for r in c.list_resources()]}")
+        doc = c.read_resource("docs://tools/overview")["contents"][0]["text"]
+        print(f"resource read: {doc.splitlines()[0]}")
+        prompts = c.list_prompts()
+        print(f"prompts: {[p['name'] for p in prompts]}")
+        msgs = c.get_prompt("triage-log",
+                            {"log_excerpt": "ERROR db - connection refused",
+                             "focus": "db"})["messages"]
+        print(f"prompt → {msgs[0]['role']}: {msgs[0]['content']['text'][:60]}...")
     return 0
 
 
