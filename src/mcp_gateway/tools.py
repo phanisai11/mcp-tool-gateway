@@ -38,6 +38,12 @@ def calculator(expression: str) -> str:
         if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
             return node.value
         if isinstance(node, ast.BinOp) and type(node.op) in _ALLOWED_OPS:
+            # guard against exponent DoS (e.g. 9**9**9)
+            if isinstance(node.op, ast.Pow):
+                right = ev(node.right)
+                if isinstance(right, (int, float)) and abs(right) > 1024:
+                    raise ToolError("exponent too large")
+                return _ALLOWED_OPS[type(node.op)](ev(node.left), right)
             return _ALLOWED_OPS[type(node.op)](ev(node.left), ev(node.right))
         if isinstance(node, ast.UnaryOp) and type(node.op) in _ALLOWED_OPS:
             return _ALLOWED_OPS[type(node.op)](ev(node.operand))
